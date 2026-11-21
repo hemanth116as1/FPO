@@ -6,6 +6,8 @@ export function tagUserRecords(page:number) {
     return "user-records-"+page;
 }
 
+export const allUserRecordsTag = "all-user-records";
+
 export default async function getCachedUserRecords(
     username: string,
     phone :string,
@@ -14,7 +16,7 @@ export default async function getCachedUserRecords(
     "use cache";
     const tag = tagUserRecords(pagenumber);
     cacheLife("hours"); // Cache for 24 hours
-    cacheTag(tag); // Tag the cache for invalidation
+    cacheTag(tag, allUserRecordsTag);
     const records = await prisma.user.findMany({
         where: {
             username: username ? {

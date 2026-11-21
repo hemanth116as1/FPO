@@ -2,7 +2,8 @@ import "dotenv/config";
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { NextRequest } from "next/server";
-import getCachedUserRecords from "./cache-user-records"
+import { revalidateTag } from "next/cache";
+import getCachedUserRecords, { allUserRecordsTag } from "./cache-user-records"
 import { getPermission } from "@/lib/check-permissions";
 
 function normalizeIndianPhoneNumber(input: string) {
@@ -45,16 +46,18 @@ export async function POST(request: Request) {
     }
 
     const fields = body as Record<string, unknown>;
-    const phoneInput = fields.phoneInput;
+    const phoneInput = fields.mobile;
     const emailInput = fields.email;
     const nameInput = fields.name;
     const password = fields.password;
+    const role = fields.role as string | undefined;
 
     if (
         typeof phoneInput !== "string" ||
         typeof emailInput !== "string" ||
         typeof nameInput !== "string" ||
-        typeof password !== "string"
+        typeof password !== "string" ||
+        typeof role !== "string"
     ) {
         return Response.json({ error: "Invalid request fields." }, { status: 400 });
     }
@@ -86,57 +89,46 @@ export async function POST(request: Request) {
     const user = await prisma.$transaction(async (transaction) => {
         const existingUser = await transaction.user.findUnique({
         where: { phoneNumber },
-        include: { accounts: true },
         });
-
-        
-        if (!existingUser) {
+        if (existingUser) {
+            return null;
+        }
         return transaction.user.create({
             data: {
-            id: userId,
-            name,
-            email,
-            role: "BASIC_USER",
-            phoneNumber,
-            phoneNumberVerified: true,
-            accounts: {
-                create: {
-                id: crypto.randomUUID(),
-                accountId: userId,
-                providerId: "credential",
-                password: passwordHash,
+                id: userId,
+                name,
+                email,
+                role: role,
+                phoneNumber,
+                phoneNumberVerified: true,
+                accounts: {
+                    create: {
+                    id: crypto.randomUUID(),
+                    accountId: userId,
+                    providerId: "credential",
+                    password: passwordHash,
+                    },
                 },
             },
+            select: {
+                id: true,
+                name: true,
+                email: true,
+                role: true,
+                phoneNumber: true,
+                createdAt: true,
             },
         });
-        }
-
-
-        const credentialAccount = existingUser.accounts.find(
-        (account) => account.providerId === "credential",
-        );
-
-        if (credentialAccount) {
-        await transaction.account.update({
-            where: { id: credentialAccount.id },
-            data: { password: passwordHash },
-        });
-        } else {
-        await transaction.account.create({
-            data: {
-            id: crypto.randomUUID(),
-            accountId: existingUser.id,
-            providerId: "credential",
-            password: passwordHash,
-            userId: existingUser.id,
-            },
-        });
-        }
-
-        return existingUser;
     });
+    if (!user) {
+        return Response.json(
+            { error: "User with this phone number already exists." },
+            { status: 409 },
+        );
+    }
 
-    return Response.json(user);
+    revalidateTag(allUserRecordsTag, { expire: 0 });
+    return Response.json(user, { status: 201 });
 }
 export async function GET(request :NextRequest){
     const session = await auth.api.getSession({ headers: request.headers });
@@ -166,7 +158,7 @@ export async function DELETE(request:NextRequest) {
     const permission = await getPermission("delete",request.headers)
     if (!permission.success){
         return Response.json(
-          { error: "Really !You do not have permission to delete user record.Fuck off from here" },
+          { error: "Really !You do not have permission to delete user record.Fuck off Mate" },
           { status: 403 },
         );
     }
@@ -181,6 +173,7 @@ export async function DELETE(request:NextRequest) {
             }
         }
     )
+    revalidateTag(allUserRecordsTag, { expire: 0 });
     return Response.json({message:"User deleted successfully",deletedCount:response.count})
     
 }
@@ -231,5 +224,6 @@ export async function PUT(request:NextRequest){
         },
         data,
     });
+    revalidateTag(allUserRecordsTag, { expire: 0 });
     return Response.json({ message: "Users updated successfully", updatedCount: response.count });
 }

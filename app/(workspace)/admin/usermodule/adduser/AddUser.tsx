@@ -8,14 +8,15 @@ type FormData = {
   name: string;
   mobile: string;
   role: string;
-  address: string;
+  password: string;
+  email: string;
 };
 
 type FieldName = keyof FormData;
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 function isFieldName(name: string): name is FieldName {
-  return name === "name" || name === "mobile" || name === "role" || name === "address";
+  return name === "name" || name === "mobile" || name === "role" || name === "password" || name === "email";
 }
 
 function validateField(name: FieldName, value: string) {
@@ -44,8 +45,8 @@ function validateField(name: FieldName, value: string) {
     return "Name is required.";
   }
 
-  if (name === "address" && !value.trim()) {
-    return "Address is required.";
+  if (name === "password" && !value.trim()) {
+    return "Password is required.";
   }
 
   return "";
@@ -56,7 +57,8 @@ export default function AddUser() {
     name: "",
     mobile: "",
     role: "BASIC_USER",
-    address: "",
+    password: "",
+    email: "",
   });
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -93,7 +95,8 @@ export default function AddUser() {
     const errors: FieldErrors = {
       name: validateField("name", formData.name),
       mobile: validateField("mobile", formData.mobile),
-      address: validateField("address", formData.address),
+      password: validateField("password", formData.password),
+      email: validateField("email", formData.email),
     };
     setFieldErrors(errors);
 
@@ -104,7 +107,7 @@ export default function AddUser() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/admin/users", {
+      const response = await fetch("/api/admin/user", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -115,14 +118,19 @@ export default function AddUser() {
       if (!response.ok) {
         throw new Error("Failed to create user");
       }
-
-      alert("User created successfully!");
+      if (response.status === 200) {
+        alert("User created successfully");
+      }
+      else{
+        alert("Unable to create user. ");
+      }
 
       setFormData({
         name: "",
         mobile: "",
         role: "BASIC_USER",
-        address: "",
+        password: "",
+        email: "",
       });
       setFieldErrors({});
       setHasSubmitted(false);
@@ -164,6 +172,28 @@ export default function AddUser() {
           </div>
 
           <div className={styles.field}>
+            <label className={styles.label} htmlFor="add-user-email">
+              Email
+            </label>
+            <input
+              className={`${styles.input} ${fieldErrors.email ? styles.invalid : ""}`}
+              id="add-user-email"
+              name="email"
+              type="email"
+              placeholder="Enter email"
+              value={formData.email}
+              onChange={handleChange}
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? "add-user-email-error" : undefined}
+              autoComplete="email"
+            />
+            {fieldErrors.email && (
+              <p className={styles.error} id="add-user-email-error" role="alert">
+                {fieldErrors.email}
+              </p>
+            )}
+          </div>
+          <div className={styles.field}>
             <label className={styles.label} htmlFor="add-user-mobile">
               Mobile
             </label>
@@ -203,23 +233,24 @@ export default function AddUser() {
           </div>
 
           <div className={styles.field}>
-            <label className={styles.label} htmlFor="add-user-address">
-              Address
+            <label className={styles.label} htmlFor="add-user-password">
+              Password
             </label>
             <input
-              className={`${styles.input} ${fieldErrors.address ? styles.invalid : ""}`}
-              id="add-user-address"
-              name="address"
-              placeholder="Enter address"
-              value={formData.address}
+              className={`${styles.input} ${fieldErrors.password ? styles.invalid : ""}`}
+              id="add-user-password"
+              name="password"
+              type="password"
+              placeholder="Enter password"
+              value={formData.password}
               onChange={handleChange}
-              aria-invalid={Boolean(fieldErrors.address)}
-              aria-describedby={fieldErrors.address ? "add-user-address-error" : undefined}
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? "add-user-password-error" : undefined}
               autoComplete="street-address"
             />
-            {fieldErrors.address && (
-              <p className={styles.error} id="add-user-address-error" role="alert">
-                {fieldErrors.address}
+            {fieldErrors.password && (
+              <p className={styles.error} id="add-user-password-error" role="alert">
+                {fieldErrors.password}
               </p>
             )}
           </div>

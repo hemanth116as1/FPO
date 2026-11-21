@@ -10,12 +10,14 @@ type RecordValues = {
   date: Date;
   quantity: number;
   TimeType: "Morning" | "Evening";
+  SNF?: number;
+  fat?: number;
 };
 
 function parseRecordValues(
   body: Record<string, unknown>,
 ): { data: RecordValues } | { error: string } {
-  const { date, quantity, TimeType } = body;
+  const { date, quantity, TimeType, SNF, fat } = body;
   const parsedDate = typeof date === "string" ? new Date(date) : null;
   const dateParts =
     typeof date === "string" ? /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(date) : null;
@@ -40,8 +42,28 @@ function parseRecordValues(
   if (TimeType !== "Morning" && TimeType !== "Evening") {
     return { error: "TimeType must be Morning or Evening." };
   }
+  if (
+    SNF !== undefined &&
+    (typeof SNF !== "number" || !Number.isFinite(SNF) || SNF < 0)
+  ) {
+    return { error: "SNF must be a non-negative number." };
+  }
+  if (
+    fat !== undefined &&
+    (typeof fat !== "number" || !Number.isFinite(fat) || fat < 0)
+  ) {
+    return { error: "fat must be a non-negative number." };
+  }
 
-  return { data: { date: parsedDate, quantity, TimeType } };
+  return {
+    data: {
+      date: parsedDate,
+      quantity,
+      TimeType,
+      ...(typeof SNF === "number" ? { SNF } : {}),
+      ...(typeof fat === "number" ? { fat } : {}),
+    },
+  };
 }
 
 export async function GET(request: NextRequest) {

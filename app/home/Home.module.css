@@ -208,6 +208,84 @@
   background: rgba(220, 236, 226, 0.4);
 }
 
+.columnVisibility {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.columnVisibility summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.columnVisibility fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 12px 0 0;
+  padding: 12px;
+  border: 1px solid #dce5dc;
+  border-radius: 4px;
+}
+
+.columnVisibility label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.recordDialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: min(80vh, 760px);
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid #dce5dc;
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 18px 60px rgba(23, 53, 44, 0.24);
+}
+
+.recordDialog::backdrop {
+  background: rgba(17, 35, 29, 0.48);
+}
+
+.recordDialog h2 {
+  margin: 0 0 20px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.8rem;
+  font-weight: 400;
+}
+
+.dialogFields {
+  display: grid;
+  gap: 16px;
+}
+
+.dialogField {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.readOnlyValue {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  color: var(--ink);
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+
+.recordDialog .rowActions {
+  justify-content: flex-end;
+  margin-top: 22px;
+}
+
 .pagination {
   display: flex;
   align-items: center;
