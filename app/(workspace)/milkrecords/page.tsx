@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "../../home/Home.module.css";
 import TableStructure, { type TableColumn } from "../modules/TableStructure";
+import {authClient} from "@/lib/auth-client";
 
 type MilkRecord = {
   id: string;
@@ -18,6 +19,12 @@ type Notification = {
   id: number;
   message: string;
   type: "success" | "error";
+};
+
+type MilkFilters = {
+  username: string;
+  fromDate: string;
+  toDate: string;
 };
 
 const RECORDS_PER_PAGE = 10;
@@ -43,6 +50,14 @@ export default function MilkRecordsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [notification, setNotification] = useState<Notification | null>(null);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filters, setFilters] = useState<MilkFilters>({
+    username: "",
+    fromDate: "",
+    toDate: "",
+  });
+  const [filterDraft, setFilterDraft] = useState<MilkFilters>(filters);
+  const filterDialogRef = useRef<HTMLDialogElement>(null);
   const totalPages = Math.max(1, Math.ceil(records.length / RECORDS_PER_PAGE));
   const displayedPage = Math.min(currentPage, totalPages);
   const visibleRecords = records.slice(
@@ -51,14 +66,33 @@ export default function MilkRecordsPage() {
   );
 
   useEffect(() => {
+    const dialog = filterDialogRef.current;
+    if (!dialog) return;
+
+    if (isFilterOpen && !dialog.open) dialog.showModal();
+    else if (!isFilterOpen && dialog.open) dialog.close();
+  }, [isFilterOpen]);
+
+  useEffect(() => {
     const controller = new AbortController();
 
     async function loadRecords() {
       try {
-        const response = await fetch("/api/milkrecords/milkrecords", {
+        const searchParams = new URLSearchParams();
+        if (filters.username.trim()) {
+          searchParams.set("username", filters.username.trim());
+        }
+        if (filters.fromDate) searchParams.set("fromDate", filters.fromDate);
+        if (filters.toDate) searchParams.set("toDate", filters.toDate);
+
+        const query = searchParams.toString();
+        const response = await fetch(
+          `/api/milkrecords/milkrecords${query ? `?${query}` : ""}`,
+          {
           signal: controller.signal,
           cache: "no-store",
-        });
+          },
+        );
         const result: unknown = await response.json();
 
         if (!response.ok) {
@@ -88,7 +122,7 @@ export default function MilkRecordsPage() {
 
     void loadRecords();
     return () => controller.abort();
-  }, []);
+  }, [filters]);
 
   useEffect(() => {
     if (!notification) return;
@@ -100,10 +134,31 @@ export default function MilkRecordsPage() {
     setNotification({ id: Date.now(), message, type });
   }
 
+  function openFilters() {
+    setFilterDraft(filters);
+    setIsFilterOpen(true);
+  }
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (
+      filterDraft.fromDate &&
+      filterDraft.toDate &&
+      filterDraft.fromDate > filterDraft.toDate
+    ) {
+      return;
+    }
+    setCurrentPage(1);
+    setFilters(filterDraft);
+    setIsFilterOpen(false);
+  }
+
   async function saveRecord(
     record: MilkRecord | null,
     formValues: Record<string, string>,
   ) {
+    const session = await authClient.useSession();
+
     try {
       const response = await fetch("/api/milkrecords/milkrecords", {
         method: record ? "PUT" : "POST",
@@ -180,6 +235,13 @@ export default function MilkRecordsPage() {
 
   const columns: TableColumn<MilkRecord>[] = [
     {
+      key: "userName",
+      header: "Username",
+      isEditable: true,
+      inputType: "text",
+      required: true,
+    },
+    {
       key: "date",
       header: "Date",
       isEditable: true,
@@ -187,9 +249,6 @@ export default function MilkRecordsPage() {
       required: true,
       render: (value) => new Date(String(value)).toLocaleDateString(),
     },
-    ...(showUserName
-      ? [{ key: "userName" as const, header: "User name", isEditable: false }]
-      : []),
     {
       key: "fat",
       header: "Fat",
@@ -254,6 +313,14 @@ export default function MilkRecordsPage() {
           {isLoading ? "Loading..." : `${records.length} ${records.length === 1 ? "record" : "records"}`}
         </span>
       </div>
+      <button
+        type="button"
+        className={styles.filterButton}
+        onClick={openFilters}
+        disabled={isLoading}
+      >
+        Filter records
+      </button>
 
       {isLoading ? (
         <div className={styles.recordsMessage} role="status" aria-live="polite">
@@ -297,6 +364,75 @@ export default function MilkRecordsPage() {
           </button>
         </nav>
       )}
+      <dialog
+        ref={filterDialogRef}
+        className={styles.recordDialog}
+        aria-labelledby="milk-filter-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          setIsFilterOpen(false);
+        }}
+      >
+        <form onSubmit={applyFilters}>
+          <h2 id="milk-filter-title">Filter milk records</h2>
+          <div className={styles.dialogFields}>
+            <label className={styles.dialogField}>
+              <span>User name</span>
+              <input
+                className={styles.recordInput}
+                type="text"
+                value={filterDraft.username}
+                onChange={(event) =>
+                  setFilterDraft((current) => ({
+                    ...current,
+                    username: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className={styles.dialogField}>
+              <span>From date</span>
+              <input
+                className={styles.recordInput}
+                type="date"
+                value={filterDraft.fromDate}
+                max={filterDraft.toDate || undefined}
+                onChange={(event) =>
+                  setFilterDraft((current) => ({
+                    ...current,
+                    fromDate: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className={styles.dialogField}>
+              <span>To date</span>
+              <input
+                className={styles.recordInput}
+                type="date"
+                value={filterDraft.toDate}
+                min={filterDraft.fromDate || undefined}
+                onChange={(event) =>
+                  setFilterDraft((current) => ({
+                    ...current,
+                    toDate: event.target.value,
+                  }))
+                }
+              />
+            </label>
+          </div>
+          <div className={styles.rowActions}>
+            <button type="submit" className={styles.saveButton}>OK</button>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => setIsFilterOpen(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </dialog>
     </section>
   );
 }

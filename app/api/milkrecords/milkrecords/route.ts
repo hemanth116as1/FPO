@@ -71,6 +71,10 @@ export async function GET(request: NextRequest) {
   if (pagenumber < 1) {
     pagenumber = 1;
   }
+  let fromDate = request.nextUrl.searchParams.get("fromDate") ? new Date(request.nextUrl.searchParams.get("fromDate") as string) : undefined;
+  let toDate = request.nextUrl.searchParams.get("toDate") ? new Date(request.nextUrl.searchParams.get("toDate") as string) : undefined;
+  let username = request.nextUrl.searchParams.get("username") ?? undefined;
+  let isExportCSV = request.nextUrl.searchParams.get("exportCSV") === "true";
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session?.user.phoneNumberVerified) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -81,11 +85,44 @@ export async function GET(request: NextRequest) {
       where: { id: session.user.id },
       select: { role: true },
     });
+    if (isExportCSV && user?.role !== "ADMIN" && user?.role !== "SUPER_ADMIN") {
+      return Response.json(
+        { error: "You do not have permission to export milk records." },
+        { status: 403 },
+      );
+    }
+    else if (isExportCSV) {
+      const records = await prisma.milkRecord.findMany({
+        where: {
+          username: username ? {
+            contains: username,
+          } : undefined,
+          date: {
+            gte: fromDate ?? new Date(2026, 0, 1),
+            lte: toDate ?? new Date(),
+          },
+        },
+        include: {
+          user: {
+            select: {
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          date: "desc",
+        },
+      });
+      return Response.json(records, { status: 200 });
+    }
     const isAdmin = user?.role === "ADMIN" || user?.role === "SUPER_ADMIN";
     const { records, showUserName } = await getCachedMilkRecords(
       session.user.id,
       pagenumber,
+      username,
       isAdmin,
+      fromDate,
+      toDate
     );
     return Response.json(records, {
       headers: {

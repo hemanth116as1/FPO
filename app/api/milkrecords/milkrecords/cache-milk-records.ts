@@ -11,9 +11,18 @@ export function tagAllMilkRecordsCache() {
 export default async function getCachedMilkRecords(
     userId: string,
     pagenumber: number,
+    username: string|undefined,
     isAdmin: boolean,
+    fromDate:Date|undefined,
+    toDate :Date|undefined,
 ) {
     "use cache";
+    if (!fromDate) {
+        fromDate = new Date(2026, 0, 1); // Default to January 1, 2024
+    }
+    if (!toDate) {
+        toDate = new Date(); // Default to current date
+    }
     const tag = tagMilkRecordsCache(userId);
     cacheLife("hours"); // Cache for 24 hours
     cacheTag(tag); // Tag the cache for invalidation
@@ -22,7 +31,16 @@ export default async function getCachedMilkRecords(
     }
     const records = await prisma.milkRecord.findMany({
         where: {
-            userId: isAdmin ? undefined : userId,
+            userId: {
+                equals: isAdmin ? undefined : userId,
+            },
+            username: username ? {
+                    contains: username,
+            } : undefined,
+            date: {
+                gte: fromDate,
+                lte: toDate,
+            },
         },
         include: {
             user: {

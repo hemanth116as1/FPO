@@ -56,7 +56,7 @@ export default function WorkspaceNav() {
           </Link>
           <Link
             className={activePage === "home" ? styles.activeLink : styles.link}
-            href="/admin/usermodule/adduser"
+            href="/admin/usermodule"
             aria-current={activePage === "home" ? "page" : undefined}
           >User Module</Link>
           <button

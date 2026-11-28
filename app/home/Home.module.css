@@ -131,6 +131,35 @@
   white-space: nowrap;
 }
 
+.filterButton {
+  min-height: 38px;
+  margin: 0 0 20px;
+  padding: 6px 13px;
+  border: 1px solid #cbd8cc;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.filterButton:hover:not(:disabled) {
+  border-color: var(--green);
+  background: var(--green-light);
+}
+
+.filterButton:focus-visible {
+  outline: 3px solid var(--coral);
+  outline-offset: 2px;
+}
+
+.filterButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .recordsMessage {
   display: flex;
   min-height: 120px;

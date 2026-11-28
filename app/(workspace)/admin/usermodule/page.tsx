@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "../../../home/Home.module.css";
 import TableStructure, { type TableColumn } from "../../modules/TableStructure";
 
@@ -11,6 +11,11 @@ type UserRecord = {
   phoneNumber: string | null;
   role: string | null;
   createdAt: string;
+};
+
+type UserFilters = {
+  username: string;
+  mobile: string;
 };
 
 const USERS_PER_PAGE = 10;
@@ -87,6 +92,18 @@ export default function UserModulePage() {
   const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filters, setFilters] = useState<UserFilters>({ username: "", mobile: "" });
+  const [filterDraft, setFilterDraft] = useState<UserFilters>(filters);
+  const filterDialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = filterDialogRef.current;
+    if (!dialog) return;
+
+    if (isFilterOpen && !dialog.open) dialog.showModal();
+    else if (!isFilterOpen && dialog.open) dialog.close();
+  }, [isFilterOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,7 +113,15 @@ export default function UserModulePage() {
       setError("");
 
       try {
-        const response = await fetch(`/api/admin/user?page=${page}`, {
+        const searchParams = new URLSearchParams({ page: String(page) });
+        if (filters.username.trim()) {
+          searchParams.set("username", filters.username.trim());
+        }
+        if (filters.mobile.trim()) {
+          searchParams.set("mobile", filters.mobile.trim());
+        }
+
+        const response = await fetch(`/api/admin/user?${searchParams}`, {
           signal: controller.signal,
           cache: "no-store",
         });
@@ -121,7 +146,19 @@ export default function UserModulePage() {
 
     void fetchUsers();
     return () => controller.abort();
-  }, [page]);
+  }, [filters, page]);
+
+  function openFilters() {
+    setFilterDraft(filters);
+    setIsFilterOpen(true);
+  }
+
+  function applyFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setFilters(filterDraft);
+    setIsFilterOpen(false);
+  }
 
   async function createUser(values: Record<string, string>) {
     const response = await fetch("/api/admin/user", {
@@ -210,6 +247,14 @@ export default function UserModulePage() {
             : `${users.length} ${users.length === 1 ? "user" : "users"}`}
         </span>
       </div>
+      <button
+        type="button"
+        className={styles.filterButton}
+        onClick={openFilters}
+        disabled={isLoading}
+      >
+        Filter users
+      </button>
 
       {isLoading ? (
         <div className={styles.recordsMessage} role="status" aria-live="polite">
@@ -262,6 +307,59 @@ export default function UserModulePage() {
           </nav>
         </>
       )}
+      <dialog
+        ref={filterDialogRef}
+        className={styles.recordDialog}
+        aria-labelledby="users-filter-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          setIsFilterOpen(false);
+        }}
+      >
+        <form onSubmit={applyFilters}>
+          <h2 id="users-filter-title">Filter users</h2>
+          <div className={styles.dialogFields}>
+            <label className={styles.dialogField}>
+              <span>Username</span>
+              <input
+                className={styles.recordInput}
+                type="text"
+                value={filterDraft.username}
+                onChange={(event) =>
+                  setFilterDraft((current) => ({
+                    ...current,
+                    username: event.target.value,
+                  }))
+                }
+              />
+            </label>
+            <label className={styles.dialogField}>
+              <span>Mobile number</span>
+              <input
+                className={styles.recordInput}
+                type="tel"
+                value={filterDraft.mobile}
+                onChange={(event) =>
+                  setFilterDraft((current) => ({
+                    ...current,
+                    mobile: event.target.value,
+                  }))
+                }
+              />
+            </label>
+          </div>
+          <div className={styles.rowActions}>
+            <button type="submit" className={styles.saveButton}>OK</button>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => setIsFilterOpen(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </dialog>
     </section>
   );
 }
