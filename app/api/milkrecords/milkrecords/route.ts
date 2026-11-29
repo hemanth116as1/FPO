@@ -8,6 +8,7 @@ import getCachedMilkRecords, {
 } from "./cache-milk-records";
 type RecordValues = {
   date: Date;
+  userId:string,
   quantity: number;
   TimeType: "Morning" | "Evening";
   SNF?: number;
@@ -39,6 +40,9 @@ function parseRecordValues(
   if (Math.abs(quantity * 100 - Math.round(quantity * 100)) >= 1e-8) {
     return { error: "quantity must have no more than two decimal places." };
   }
+  if (typeof body.userId !== "string" || body.userId.trim().length === 0) {
+    return { error: "userId is required." };
+  }
   if (TimeType !== "Morning" && TimeType !== "Evening") {
     return { error: "TimeType must be Morning or Evening." };
   }
@@ -58,6 +62,7 @@ function parseRecordValues(
   return {
     data: {
       date: parsedDate,
+      userId: (body.userId as string).trim(),
       quantity,
       TimeType,
       ...(typeof SNF === "number" ? { SNF } : {}),
@@ -175,7 +180,6 @@ export async function POST(request: Request) {
   try {
     const record = await prisma.milkRecord.create({
       data: {
-        userId: session.user.id,
         ...values.data,
       },
       include: {

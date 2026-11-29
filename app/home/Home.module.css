@@ -310,6 +310,34 @@
   font-weight: 400;
 }
 
+.userPickerResults {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow: auto;
+  margin-top: 16px;
+}
+
+.userPickerResult {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #cbd8cc;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.userPickerResult:hover {
+  border-color: #168364;
+  background: #f3faf6;
+}
+
 .recordDialog .rowActions {
   justify-content: flex-end;
   margin-top: 22px;
@@ -364,6 +392,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.editorInputRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editorInputRow .recordInput {
+  flex: 1;
+}
+
+.editorInputRow button {
+  flex: none;
+  min-height: 38px;
 }
 
 .recordInput {

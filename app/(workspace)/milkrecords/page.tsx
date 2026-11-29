@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import styles from "../../home/Home.module.css";
 import TableStructure, { type TableColumn } from "../modules/TableStructure";
-import {authClient} from "@/lib/auth-client";
 
 type MilkRecord = {
   id: string;
+  userId: string;
   date: string;
   userName?: string;
   quantity: number;
@@ -19,6 +19,13 @@ type Notification = {
   id: number;
   message: string;
   type: "success" | "error";
+};
+
+type UserSearchResult = {
+  id: string;
+  name: string;
+  username: string | null;
+  phoneNumber: string | null;
 };
 
 type MilkFilters = {
@@ -34,6 +41,7 @@ function isMilkRecord(value: unknown): value is MilkRecord {
   const record = value as Record<string, unknown>;
   return (
     typeof record.id === "string" &&
+    typeof record.userId === "string" &&
     typeof record.date === "string" &&
     typeof record.quantity === "number" &&
     typeof record.SNF === "number" &&
@@ -58,6 +66,14 @@ export default function MilkRecordsPage() {
   });
   const [filterDraft, setFilterDraft] = useState<MilkFilters>(filters);
   const filterDialogRef = useRef<HTMLDialogElement>(null);
+  const userPickerDialogRef = useRef<HTMLDialogElement>(null);
+  const setUserFieldValueRef = useRef<((key: string, value: string) => void) | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [isUserPickerOpen, setIsUserPickerOpen] = useState(false);
+  const [userSearchDraft, setUserSearchDraft] = useState({ username: "", mobile: "" });
+  const [userResults, setUserResults] = useState<UserSearchResult[]>([]);
+  const [isUserSearchLoading, setIsUserSearchLoading] = useState(false);
+  const [userSearchError, setUserSearchError] = useState("");
   const totalPages = Math.max(1, Math.ceil(records.length / RECORDS_PER_PAGE));
   const displayedPage = Math.min(currentPage, totalPages);
   const visibleRecords = records.slice(
@@ -72,6 +88,14 @@ export default function MilkRecordsPage() {
     if (isFilterOpen && !dialog.open) dialog.showModal();
     else if (!isFilterOpen && dialog.open) dialog.close();
   }, [isFilterOpen]);
+
+  useEffect(() => {
+    const dialog = userPickerDialogRef.current;
+    if (!dialog) return;
+
+    if (isUserPickerOpen && !dialog.open) dialog.showModal();
+    else if (!isUserPickerOpen && dialog.open) dialog.close();
+  }, [isUserPickerOpen]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -153,18 +177,68 @@ export default function MilkRecordsPage() {
     setIsFilterOpen(false);
   }
 
+  function openUserPicker(setValue: (key: string, value: string) => void) {
+    setUserFieldValueRef.current = setValue;
+    setUserSearchDraft({ username: "", mobile: "" });
+    setUserResults([]);
+    setUserSearchError("");
+    setIsUserPickerOpen(true);
+  }
+
+  async function findUsers(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsUserSearchLoading(true);
+    setUserSearchError("");
+
+    try {
+      const searchParams = new URLSearchParams({ page: "1" });
+      if (userSearchDraft.username.trim()) {
+        searchParams.set("username", userSearchDraft.username.trim());
+      }
+      if (userSearchDraft.mobile.trim()) {
+        searchParams.set("mobile", userSearchDraft.mobile.trim());
+      }
+
+      const response = await fetch(`/api/admin/user?${searchParams}`, { cache: "no-store" });
+      const result: unknown = await response.json();
+      console.log("User search result:", result);
+      if (!response.ok) {
+        const message = result && typeof result === "object" && "error" in result && typeof result.error === "string"
+          ? result.error
+          : "Unable to find users.";
+        throw new Error(message);
+      }
+      if (!Array.isArray(result)) throw new Error("The user records response was invalid.");
+
+      setUserResults(result.filter((item): item is UserSearchResult => {
+        if (!item || typeof item !== "object") return false;
+        const user = item as Record<string, unknown>;
+        return typeof user.id === "string" && typeof user.name === "string";
+      }));
+    } catch (cause) {
+      setUserSearchError(cause instanceof Error ? cause.message : "Unable to find users.");
+    } finally {
+      setIsUserSearchLoading(false);
+    }
+  }
+
+  function selectUser(user: UserSearchResult) {
+    setSelectedUserId(user.id);
+    setUserFieldValueRef.current?.("userName", user.name);
+    setIsUserPickerOpen(false);
+  }
+
   async function saveRecord(
     record: MilkRecord | null,
     formValues: Record<string, string>,
   ) {
-    const session = await authClient.useSession();
-
     try {
       const response = await fetch("/api/milkrecords/milkrecords", {
         method: record ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(record ? { id: record.id } : {}),
+          userId: selectedUserId || record?.userId || "",
           date: new Date(`${formValues.date}T12:00:00`).toISOString(),
           quantity: Number(formValues.quantity),
           TimeType: formValues.TimeType,
@@ -240,6 +314,10 @@ export default function MilkRecordsPage() {
       isEditable: true,
       inputType: "text",
       required: true,
+      editorAction: {
+        label: "Find user",
+        onOpen: openUserPicker,
+      },
     },
     {
       key: "date",
@@ -337,6 +415,8 @@ export default function MilkRecordsPage() {
           onUpdate={(record, values) => saveRecord(record, values)}
           onDelete={deleteRecord}
           emptyMessage="No milk records yet."
+          onCreateOpen={() => setSelectedUserId("")}
+          onEditOpen={(record) => setSelectedUserId(record.userId)}
         />
       )}
       {!isLoading && !error && records.length > 0 && (
@@ -432,6 +512,73 @@ export default function MilkRecordsPage() {
             </button>
           </div>
         </form>
+      </dialog>
+      <dialog
+        ref={userPickerDialogRef}
+        className={styles.recordDialog}
+        aria-labelledby="user-picker-title"
+        onCancel={(event) => {
+          event.preventDefault();
+          setIsUserPickerOpen(false);
+        }}
+      >
+        <form onSubmit={findUsers}>
+          <h2 id="user-picker-title">Find a user</h2>
+          <div className={styles.dialogFields}>
+            <label className={styles.dialogField}>
+              <span>Username</span>
+              <input
+                className={styles.recordInput}
+                type="text"
+                value={userSearchDraft.username}
+                onChange={(event) =>
+                  setUserSearchDraft((current) => ({ ...current, username: event.target.value }))
+                }
+              />
+            </label>
+            <label className={styles.dialogField}>
+              <span>Mobile</span>
+              <input
+                className={styles.recordInput}
+                type="tel"
+                value={userSearchDraft.mobile}
+                onChange={(event) =>
+                  setUserSearchDraft((current) => ({ ...current, mobile: event.target.value }))
+                }
+              />
+            </label>
+          </div>
+          <div className={styles.rowActions}>
+            <button type="submit" className={styles.saveButton} disabled={isUserSearchLoading}>
+              {isUserSearchLoading ? "Finding..." : "Find"}
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              onClick={() => setIsUserPickerOpen(false)}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+
+        {userSearchError && <p className={styles.validationError} role="alert">{userSearchError}</p>}
+        {userResults.length > 0 && (
+          <div className={styles.userPickerResults}>
+            {userResults.map((user) => (
+              <button
+                type="button"
+                className={styles.userPickerResult}
+                key={user.id}
+                onClick={() => selectUser(user)}
+              >
+                <strong>{user.name}</strong>
+                <span>{user.username || "No username"}</span>
+                <span>{user.phoneNumber || "No mobile"}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </dialog>
     </section>
   );

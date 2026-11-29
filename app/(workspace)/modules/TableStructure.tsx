@@ -21,6 +21,10 @@ export type TableColumn<T extends { id: string }> = {
   step?: number;
   initiallyVisible?: boolean;
   render?: (value: T[keyof T], record: T) => ReactNode;
+  editorAction?: {
+    label: string;
+    onOpen: (setValue: (key: string, value: string) => void) => void;
+  };
 };
 
 type TableStructureProps<T extends { id: string }> = {
@@ -37,6 +41,8 @@ type TableStructureProps<T extends { id: string }> = {
     required?: boolean;
   }[];
   emptyMessage?: string;
+  onCreateOpen?: () => void;
+  onEditOpen?: (record: T) => void;
 };
 
 type EditorState<T> =
@@ -83,6 +89,8 @@ export default function TableStructure<T extends { id: string }>({
   addButtonLabel = "Add record",
   createFields = [],
   emptyMessage = "No records yet.",
+  onCreateOpen,
+  onEditOpen,
 }: TableStructureProps<T>) {
   const [hiddenColumns, setHiddenColumns] = useState<Set<string>>(
     () => new Set(columns.filter((column) => column.initiallyVisible === false).map((column) => column.key)),
@@ -117,6 +125,7 @@ export default function TableStructure<T extends { id: string }>({
   }
 
   function openCreate() {
+    onCreateOpen?.();
     setValues(
       Object.fromEntries([
         ...columns.map((column) => [column.key, getInputValue(column)]),
@@ -128,6 +137,7 @@ export default function TableStructure<T extends { id: string }>({
   }
 
   function openEdit(record: T) {
+    onEditOpen?.(record);
     setValues(
       Object.fromEntries(
         columns.map((column) => [column.key, getInputValue(column, record)]),
@@ -276,21 +286,40 @@ export default function TableStructure<T extends { id: string }>({
                         ))}
                       </select>
                     ) : (
-                      <input
-                        className={styles.recordInput}
-                        type={column.inputType ?? "text"}
-                        value={value}
-                        required={column.required}
-                        min={column.min}
-                        step={column.step}
-                        disabled={isSaving}
-                        onChange={(event) =>
-                          setValues((current) => ({
-                            ...current,
-                            [column.key]: event.target.value,
-                          }))
-                        }
-                      />
+                      <div className={styles.editorInputRow}>
+                        <input
+                          className={styles.recordInput}
+                          type={column.inputType ?? "text"}
+                          value={value}
+                          required={column.required}
+                          min={column.min}
+                          step={column.step}
+                          disabled={isSaving}
+                          onChange={(event) =>
+                            setValues((current) => ({
+                              ...current,
+                              [column.key]: event.target.value,
+                            }))
+                          }
+                        />
+                        {editor.mode === "create" && column.editorAction && (
+                          <button
+                            type="button"
+                            className={styles.secondaryButton}
+                            onClick={() =>
+                              column.editorAction?.onOpen((key, nextValue) =>
+                                setValues((current) => ({
+                                  ...current,
+                                  [key]: nextValue,
+                                })),
+                              )
+                            }
+                            disabled={isSaving}
+                          >
+                            {column.editorAction.label}
+                          </button>
+                        )}
+                      </div>
                     )}
                   </label>
                 );

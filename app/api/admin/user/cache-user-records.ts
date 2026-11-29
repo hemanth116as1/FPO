@@ -19,7 +19,7 @@ export default async function getCachedUserRecords(
     cacheTag(tag, allUserRecordsTag);
     const records = await prisma.user.findMany({
         where: {
-            username: username ? {
+            name: username ? {
                 contains: username
             } : undefined,
             phoneNumber :phone?{
