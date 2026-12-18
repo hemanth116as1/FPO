@@ -34,8 +34,12 @@ export default async function getCachedMilkRecords(
             userId: {
                 equals: isAdmin ? undefined : userId,
             },
-            username: username ? {
-                    contains: username,
+            user: username ? {
+                is: {
+                    username: {
+                        contains: username,
+                    },
+                },
             } : undefined,
             date: {
                 gte: fromDate,

@@ -1,0 +1,9 @@
+name: Twilio
+values:
+  - key: twilio_account_sid
+    value: ''
+    enabled: true
+  - key: twilio_auth_token
+    value: ''
+    type: secret
+    enabled: true

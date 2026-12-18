@@ -99,8 +99,12 @@ export async function GET(request: NextRequest) {
     else if (isExportCSV) {
       const records = await prisma.milkRecord.findMany({
         where: {
-          username: username ? {
-            contains: username,
+          user: username ? {
+            is: {
+              username: {
+                contains: username,
+              },
+            },
           } : undefined,
           date: {
             gte: fromDate ?? new Date(2026, 0, 1),

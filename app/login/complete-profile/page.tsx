@@ -67,7 +67,7 @@ export default function CompleteProfile() {
         </header>
 
         <section className="login-content" aria-labelledby="complete-profile-title">
-          <p className="login-eyebrow"><span aria-hidden="true" /> Mobile verified</p>
+          <p className="login-eyebrow"><span aria-hidden="true" /> Email verified</p>
           <h1 className="login-title" id="complete-profile-title">Almost <span>there.</span></h1>
           <p className="login-description">
             Add your name and choose a password for future sign-ins.

@@ -6,19 +6,9 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import "../LoginForm.css";
 
-function normalizeIndianPhoneNumber(input: string) {
-  const digits = input.replace(/\D/g, "");
-  const nationalNumber =
-    digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
-
-  return /^[6-9]\d{9}$/.test(nationalNumber)
-    ? `+91${nationalNumber}`
-    : null;
-}
-
 export default function Register() {
   const router = useRouter();
-  const [phoneNumber, setPhoneNumber] = useState("");
+  const [email, setEmail] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -31,37 +21,47 @@ export default function Register() {
     try {
       const formData = new FormData(event.currentTarget);
       if (!otpSent) {
-        const normalizedPhoneNumber = normalizeIndianPhoneNumber(
-          String(formData.get("phoneNumber") ?? ""),
-        );
+        const verificationEmail = String(formData.get("email") ?? "")
+          .trim()
+          .toLowerCase();
 
-        if (!normalizedPhoneNumber) {
-          setError("Enter a valid Indian mobile number.");
+        if (!/^\S+@\S+\.\S+$/.test(verificationEmail)) {
+          setError("Enter a valid email address.");
           return;
         }
 
-        const { error: sendError } = await authClient.phoneNumber.sendOtp({
-          phoneNumber: normalizedPhoneNumber,
+        const temporaryPassword = `${crypto.randomUUID()}A1!`;
+        const signUpResult = await authClient.signUp.email({
+          email: verificationEmail,
+          name: verificationEmail.split("@")[0] || "FPO Member",
+          password: temporaryPassword,
         });
-        if (sendError) {
-          setError(sendError.message || "Unable to send the verification code.");
-          return;
+
+        if (signUpResult.error) {
+          const resendResult = await authClient.emailOtp.sendVerificationOtp({
+            email: verificationEmail,
+            type: "email-verification",
+          });
+          if (resendResult.error) {
+            setError(resendResult.error.message || "Unable to send the verification code.");
+            return;
+          }
         }
 
-        setPhoneNumber(normalizedPhoneNumber);
+        setEmail(verificationEmail);
         setOtpSent(true);
         return;
       }
 
       const code = String(formData.get("otp") ?? "").trim();
-      if (!code) {
-        setError("Enter the verification code.");
+      if (!/^\d{6}$/.test(code)) {
+        setError("Enter the 6-digit verification code.");
         return;
       }
 
-      const { error: verifyError } = await authClient.phoneNumber.verify({
-        phoneNumber,
-        code,
+      const { error: verifyError } = await authClient.emailOtp.verifyEmail({
+        email,
+        otp: code,
       });
       if (verifyError) {
         setError(verifyError.message || "The verification code is invalid.");
@@ -71,7 +71,7 @@ export default function Register() {
       router.push("/login/complete-profile");
     } catch (cause) {
       console.error("Phone signup failed:", cause);
-      setError("Signup could not be completed. Please try again.");
+      setError("Email signup could not be completed. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -93,30 +93,30 @@ export default function Register() {
           <p className="login-eyebrow"><span aria-hidden="true" /> Create your account</p>
           <h1 className="login-title" id="register-title">Join <span>FPO.</span></h1>
           <p className="login-description">
-            Verify your mobile number first. You&apos;ll add your name and password next.
+            Verify your email first. You&apos;ll add your name and password next.
           </p>
 
           <form className="login-form" onSubmit={handleSubmit}>
             {!otpSent ? (
               <div className="login-field">
-                <label htmlFor="phoneNumber">Mobile number</label>
+                <label htmlFor="email">Email address</label>
                 <input
-                  id="phoneNumber"
-                  name="phoneNumber"
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="Enter your mobile number"
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="Enter your email address"
                   required
                 />
               </div>
             ) : (
               <>
                 <div className="login-field">
-                  <label htmlFor="phoneNumberDisplay">Mobile number</label>
+                  <label htmlFor="emailDisplay">Email address</label>
                   <input
-                    id="phoneNumberDisplay"
-                    type="tel"
-                    value={phoneNumber}
+                    id="emailDisplay"
+                    type="email"
+                    value={email}
                     readOnly
                   />
                 </div>
@@ -127,8 +127,10 @@ export default function Register() {
                     name="otp"
                     type="text"
                     inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
                     autoComplete="one-time-code"
-                    placeholder="Enter the code sent to your phone"
+                    placeholder="Enter the 6-digit code sent to your email"
                     required
                   />
                 </div>
@@ -139,7 +141,7 @@ export default function Register() {
               {isSubmitting
                 ? "Please wait..."
                 : otpSent
-                  ? "Verify mobile number"
+                  ? "Verify email"
                   : "Send verification code"}
               <span aria-hidden="true">&rarr;</span>
             </button>
@@ -149,11 +151,11 @@ export default function Register() {
                 type="button"
                 onClick={() => {
                   setOtpSent(false);
-                  setPhoneNumber("");
+                  setEmail("");
                   setError("");
                 }}
               >
-                Change mobile number
+                Change email address
               </button>
             )}
           </form>

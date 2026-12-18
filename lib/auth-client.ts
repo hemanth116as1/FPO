@@ -1,5 +1,5 @@
 import {createAuthClient} from 'better-auth/react';
-import {adminClient, phoneNumberClient} from "better-auth/client/plugins";
+import {adminClient, emailOTPClient} from "better-auth/client/plugins";
 import {
   ac,
   basicUser,
@@ -17,6 +17,6 @@ export const authClient = createAuthClient({
         SUPER_ADMIN: superAdmin,
       },
     }),
-        phoneNumberClient(),],
+        emailOTPClient(),],
     }
 )

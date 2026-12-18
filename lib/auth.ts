@@ -1,10 +1,13 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import {sendOTP} from "@/lib/twilio";
+import {
+  sendVerificationEmail,
+  sendVerificationOTP,
+} from "@/lib/email-helper";
 import {
   username,
   admin,
-  phoneNumber,
+  emailOTP,
 } from "better-auth/plugins";
 
 import prisma from "@/lib/prisma";
@@ -16,12 +19,37 @@ import {
   superAdmin,
 } from "@/app/api/auth/permissions";
 
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+  },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendVerificationEmail(user.email, url);
+    },
+  },
 
   plugins: [
+    emailOTP({
+      expiresIn: 300,
+      otpLength: 6,
+      overrideDefaultEmailVerification: true,
+      sendVerificationOnSignUp: true,
+      sendVerificationOTP: async ({ email, otp }) => {
+        console.log(`Sent verification OTP to ${email}: ${otp}`);
+        await sendVerificationOTP(email, otp);
+        console.log(`Sent verification OTP to ${email}: ${otp}`);
+      },
+    }),
+
     username({
       immutableUsername: false,
     }),
@@ -36,18 +64,5 @@ export const auth = betterAuth({
       defaultRole: "BASIC_USER",
     }),
 
-    phoneNumber({
-      sendOTP: async ({ phoneNumber, code }) => {
-        await sendOTP(phoneNumber, code);
-      },
-      sendPasswordResetOTP: async ({ phoneNumber, code }) => {
-        await sendOTP(phoneNumber, code);
-      },
-      signUpOnVerification: {
-        getTempEmail: (phoneNumber) =>
-          `phone-${phoneNumber.replace(/\D/g, "")}@users.fpo.invalid`,
-        getTempName: (phoneNumber) => phoneNumber,
-      },
-    }),
   ],
 });

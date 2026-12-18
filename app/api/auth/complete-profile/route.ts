@@ -2,8 +2,8 @@ import { auth } from "@/lib/auth";
 
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user.phoneNumberVerified) {
-    return Response.json({ error: "Verify your mobile number first." }, { status: 401 });
+  if (!session?.user.emailVerified) {
+    return Response.json({ error: "Verify your email address first." }, { status: 401 });
   }
 
   let body: unknown;

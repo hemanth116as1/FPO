@@ -1,0 +1,11 @@
+.git
+.next
+node_modules
+npm-debug.log*
+.env*
+!.env.docker.example
+coverage
+build
+out
+*.tsbuildinfo
+next-env.d.ts
