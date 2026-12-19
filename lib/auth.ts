@@ -1,7 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import {
-  sendVerificationEmail,
   sendVerificationOTP,
 } from "@/lib/email-helper";
 import {
@@ -26,15 +25,11 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification: true,
   },
 
   emailVerification: {
-    sendOnSignUp: true,
-    autoSignInAfterVerification: true,
-    sendVerificationEmail: async ({ user, url }) => {
-      await sendVerificationEmail(user.email, url);
-    },
+    sendOnSignUp: false,
+    autoSignInAfterVerification: false,
   },
 
   plugins: [
@@ -42,11 +37,8 @@ export const auth = betterAuth({
       expiresIn: 300,
       otpLength: 6,
       overrideDefaultEmailVerification: true,
-      sendVerificationOnSignUp: true,
-      sendVerificationOTP: async ({ email, otp }) => {
-        console.log(`Sent verification OTP to ${email}: ${otp}`);
-        await sendVerificationOTP(email, otp);
-        console.log(`Sent verification OTP to ${email}: ${otp}`);
+      sendVerificationOTP: async ({ email, otp, type }) => {
+        await sendVerificationOTP(email, otp, type);
       },
     }),
 

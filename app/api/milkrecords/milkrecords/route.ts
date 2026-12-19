@@ -81,7 +81,7 @@ export async function GET(request: NextRequest) {
   let username = request.nextUrl.searchParams.get("username") ?? undefined;
   let isExportCSV = request.nextUrl.searchParams.get("exportCSV") === "true";
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user.phoneNumberVerified) {
+  if (!session?.user.emailVerified) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -150,7 +150,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user.phoneNumberVerified) {
+  if (!session?.user.emailVerified) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -210,7 +210,7 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user.phoneNumberVerified) {
+  if (!session?.user.emailVerified) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -280,7 +280,7 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user.phoneNumberVerified) {
+  if (!session?.user.emailVerified) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

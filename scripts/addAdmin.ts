@@ -82,6 +82,7 @@ async function main() {
           id: userId,
           name,
           email,
+          emailVerified: true,
           role: "SUPER_ADMIN",
           phoneNumber,
           phoneNumberVerified: true,
@@ -102,6 +103,7 @@ async function main() {
       data: {
         name,
         email,
+        emailVerified: true,
         role: "SUPER_ADMIN",
         phoneNumberVerified: true,
       },

@@ -7,7 +7,7 @@ import {authClient} from "@/lib/auth-client";
 export default function Form() {
     const router = useRouter();
     interface FormData {
-        phoneNumber: string;
+        email: string;
         password: string;
     }
     const [error, setError] = useState("");
@@ -36,16 +36,11 @@ export default function Form() {
                             e.preventDefault();
                             const formData = new FormData(e.currentTarget);
                             const data: FormData = {
-                                phoneNumber: String(formData.get("phoneNumber") ?? ""),
+                                email: String(formData.get("email") ?? "").trim().toLowerCase(),
                                 password: String(formData.get("password") ?? ""),
                             };
-                            const digits = data.phoneNumber.replace(/\D/g, "");
-                            const nationalNumber =
-                                digits.length === 12 && digits.startsWith("91")
-                                    ? digits.slice(2)
-                                    : digits;
-                            if (!/^[6-9]\d{9}$/.test(nationalNumber)) {
-                                setError("Enter a valid Indian mobile number.");
+                            if (!/^\S+@\S+\.\S+$/.test(data.email)) {
+                                setError("Enter a valid email address.");
                                 return;
                             }
 
@@ -53,8 +48,8 @@ export default function Form() {
                             setIsSubmitting(true);
                             try {
                                 const { error: signInError } =
-                                    await authClient.signIn.phoneNumber({
-                                        phoneNumber: `+91${nationalNumber}`,
+                                    await authClient.signIn.email({
+                                        email: data.email,
                                         password: data.password,
                                     });
                                 if (signInError) {
@@ -71,8 +66,8 @@ export default function Form() {
                         }}
                     >
                         <div className="login-field">
-                            <label htmlFor="phoneNumber">Mobile number</label>
-                            <input type="tel" name="phoneNumber" id="phoneNumber" placeholder="Enter your mobile number" autoComplete="tel" required />
+                            <label htmlFor="email">Email address</label>
+                            <input type="email" name="email" id="email" placeholder="Enter your email address" autoComplete="email" required />
                         </div>
                         <div className="login-field">
                             <label htmlFor="password">Password</label>

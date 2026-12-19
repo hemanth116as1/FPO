@@ -9,6 +9,7 @@ import "../LoginForm.css";
 export default function Register() {
   const router = useRouter();
   const [email, setEmail] = useState("");
+  const [temporaryPassword, setTemporaryPassword] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -30,22 +31,29 @@ export default function Register() {
           return;
         }
 
-        const temporaryPassword = `${crypto.randomUUID()}A1!`;
+        const signupPassword = temporaryPassword || `${crypto.randomUUID()}A1!`;
         const signUpResult = await authClient.signUp.email({
           email: verificationEmail,
           name: verificationEmail.split("@")[0] || "FPO Member",
-          password: temporaryPassword,
+          password: signupPassword,
         });
 
+        console.log("here is the password:--", signupPassword);
+
         if (signUpResult.error) {
-          const resendResult = await authClient.emailOtp.sendVerificationOtp({
-            email: verificationEmail,
-            type: "email-verification",
-          });
-          if (resendResult.error) {
-            setError(resendResult.error.message || "Unable to send the verification code.");
-            return;
-          }
+          setError(signUpResult.error.message || "Unable to create your account.");
+          return;
+        }
+        setTemporaryPassword(signupPassword);
+
+        const resendResult = await authClient.emailOtp.sendVerificationOtp({
+          email: verificationEmail,
+          type:"email-verification"
+          
+        });
+        if (resendResult.error) {
+          setError(resendResult.error.message || "Unable to send the verification code.");
+          return;
         }
 
         setEmail(verificationEmail);
@@ -68,9 +76,24 @@ export default function Register() {
         return;
       }
 
-      router.push("/login/complete-profile");
+      if (!temporaryPassword) {
+        setError("Your signup session expired. Please start registration again.");
+        return;
+      }
+
+      const { error: signInError } = await authClient.signIn.email({
+        email,
+        password: temporaryPassword,
+      });
+      if (signInError) {
+        setError(signInError.message || "Email verified, but sign-in failed. Please try again.");
+        return;
+      }
+
+      router.replace("/login/complete-profile");
+      router.refresh();
     } catch (cause) {
-      console.error("Phone signup failed:", cause);
+      console.error("Email signup failed:", cause);
       setError("Email signup could not be completed. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -152,6 +175,7 @@ export default function Register() {
                 onClick={() => {
                   setOtpSent(false);
                   setEmail("");
+                  setTemporaryPassword("");
                   setError("");
                 }}
               >

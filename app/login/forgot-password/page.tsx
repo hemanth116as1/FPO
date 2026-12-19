@@ -6,8 +6,8 @@ import { authClient } from "@/lib/auth-client";
 
 export default function ForgotPassword() {
     const [otpSent, setOtpSent] = useState(false);
-    const [phoneNumber, setPhoneNumber] = useState("");
-    const [phoneError, setPhoneError] = useState("");
+    const [email, setEmail] = useState("");
+    const [emailError, setEmailError] = useState("");
     const [otpError, setOtpError] = useState("");
     const [success, setSuccess] = useState("");
     return (
@@ -26,45 +26,37 @@ export default function ForgotPassword() {
                     <p className="login-eyebrow"><span aria-hidden="true" /> Account recovery</p>
                     <h1 className="login-title" id="forgot-password-title">Forgot your <span>password?</span></h1>
                     <p className="login-description">
-                        Verify the mobile number linked to your account, then choose a new password.
+                        Verify the email address linked to your account, then choose a new password.
                     </p>
 
                     <form className="login-form forgot-password-form" onSubmit={async (e) => {
                         e.preventDefault();
                         const formData = new FormData(e.currentTarget);
                         const data = {
-                            phonenumber: String(formData.get("phonenumber") ?? "").trim(),
+                            email: String(formData.get("email") ?? "").trim().toLowerCase(),
                             otp: String(formData.get("otp") ?? "").trim(),
                             password: String(formData.get("password") ?? ""),
                         };
                         if (!otpSent) {
-                            const digits = data.phonenumber.replace(/\D/g, "");
-                            const mobileNumber = digits.startsWith("91") && digits.length === 12
-                                ? digits.slice(2)
-                                : digits;
-                            if (!mobileNumber) {
-                                setPhoneError("Mobile number is required.");
+                            if (!/^\S+@\S+\.\S+$/.test(data.email)) {
+                                setEmailError("Enter a valid email address.");
                                 return;
                             }
-                            if (!/^[6-9]\d{9}$/.test(mobileNumber)) {
-                                setPhoneError("Enter a valid mobile number.");
-                                return;
-                            }
-                            setPhoneError("");
+                            setEmailError("");
                             try {
-                                const normalizedPhoneNumber = `+91${mobileNumber}`;
-                                const { error } = await authClient.phoneNumber.requestPasswordReset({
-                                    phoneNumber: normalizedPhoneNumber,
+                                const { error } = await authClient.emailOtp.requestPasswordReset({
+                                    email: data.email,
                                 });
 
                                 if (!error) {
-                                    setPhoneNumber(normalizedPhoneNumber);
+                                    setEmail(data.email);
                                     setOtpSent(true);
                                 } else {
-                                    setPhoneError("Unable to send OTP. Check the number and try again.");
+                                    setEmailError(error.message || "Unable to send the code. Check the email and try again.");
                                 }
-                            } catch {
-                                setPhoneError("Unable to send OTP. Try again.");
+                            } catch (cause) {
+                                console.error("Password reset code request failed:", cause);
+                                setEmailError("Unable to send the code. Please try again.");
                             }
                         } else {
                             if (!data.otp) {
@@ -78,10 +70,10 @@ export default function ForgotPassword() {
                                 return;
                             }
                             try {
-                                const { error } = await authClient.phoneNumber.resetPassword({
-                                    phoneNumber,
+                                const { error } = await authClient.emailOtp.resetPassword({
+                                    email,
                                     otp: data.otp,
-                                    newPassword: data.password,
+                                    password: data.password,
                                 });
                                 if (!error) {
                                     setSuccess("Password updated. You can now sign in.");
@@ -95,19 +87,20 @@ export default function ForgotPassword() {
                         }
                     }}>
                         <div className="login-field">
-                            <label htmlFor="phonenumber">Phone number</label>
+                            <label htmlFor="email">Email address</label>
                             <input
-                                type="tel"
-                                name="phonenumber"
-                                id="phonenumber"
-                                placeholder="Enter your phone number"
-                                autoComplete="tel"
-                                aria-invalid={Boolean(phoneError)}
-                                aria-describedby={phoneError ? "phonenumber-error" : undefined}
-                                onChange={() => setPhoneError("")}
+                                type="email"
+                                name="email"
+                                id="email"
+                                placeholder="Enter your email address"
+                                autoComplete="email"
+                                aria-invalid={Boolean(emailError)}
+                                aria-describedby={emailError ? "email-error" : undefined}
+                                onChange={() => setEmailError("")}
                                 readOnly={otpSent}
+                                required
                             />
-                            {phoneError && <p className="forgot-password-error" id="phonenumber-error" role="alert">{phoneError}</p>}
+                            {emailError && <p className="forgot-password-error" id="email-error" role="alert">{emailError}</p>}
                         </div>
                         {otpSent && (
                             <>

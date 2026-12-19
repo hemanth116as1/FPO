@@ -98,6 +98,7 @@ export async function POST(request: Request) {
                 id: userId,
                 name,
                 email,
+                emailVerified: true,
                 role: role,
                 phoneNumber,
                 phoneNumberVerified: true,
